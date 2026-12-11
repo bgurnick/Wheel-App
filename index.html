@@ -36,6 +36,10 @@ button{font:inherit;color:inherit}
 #desk{position:fixed;inset:0;display:grid;place-items:center;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 #gear{position:fixed;top:calc(12px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));z-index:5;width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,255,255,.14);color:#fff;display:grid;place-items:center;cursor:pointer;backdrop-filter:blur(6px)}
 #gear svg{width:22px;height:22px}
+#sa{position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+body[data-fit=edge] #desk{padding:0}
+body:not([data-fit=classic]) #gear{display:none}
+body[data-fit=edge] .dev{box-shadow:none}
 #gear:focus-visible{outline:2px solid #fff;outline-offset:2px}
 .dev{position:relative;border-radius:var(--radpx);background:linear-gradient(160deg,var(--body),var(--body2));box-shadow:inset 0 0 0 1.5px var(--edge),inset 0 2px 1px rgba(255,255,255,.35),0 34px 60px -22px rgba(0,0,0,.65),0 12px 22px -10px rgba(0,0,0,.45);touch-action:none}
 .dev.gl::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(118deg,rgba(255,255,255,.32),rgba(255,255,255,0) 38%,rgba(255,255,255,0) 70%,rgba(255,255,255,.08))}
@@ -105,6 +109,7 @@ button{font:inherit;color:inherit}
 #tbar .hb{background:none;box-shadow:none}#tbar .hb svg{filter:none}
 .hb:active{filter:brightness(.88)}
 </style>
+<div id="sa" aria-hidden="true"></div>
 <div id="desk">
   <button id="gear" aria-label="Customize"><svg viewBox="0 0 24 24"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3h-4l-.4 2.7a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1L11 21h4l.4-2.7a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg></button>
   <div id="dev" class="dev">
@@ -215,7 +220,8 @@ const RADIO=[
 ];
 
 /* ---------- config ---------- */
-const PDEF={shuffle:false,repeat:'Off',clicker:true,clickVol:.5,haptics:true,sens:15,backlight:0,status:'title'};
+const PDEF={shuffle:false,repeat:'Off',clicker:true,clickVol:.5,haptics:true,sens:15,backlight:0,status:'title',fit:'fill'};
+const FITS=[['fill','Fill screen'],['edge','Edge to edge'],['classic','Classic']];
 let cfg={skin:'click04',ov:{},p:{...PDEF},looks:[],my:[]};
 try{const s=JSON.parse(localStorage.getItem('wheelhouse.cfg')||'null');if(s&&SK[s.skin])cfg={...cfg,...s,p:{...PDEF,...(s.p||{})}}}catch(e){}
 const save=()=>{try{localStorage.setItem('wheelhouse.cfg',JSON.stringify(cfg))}catch(e){}};
@@ -234,18 +240,24 @@ function apply(){
 function place(el,x,y,w,h){Object.assign(el.style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px'})}
 function layout(){
  const ds=getComputedStyle($('#desk')),aw=innerWidth-parseFloat(ds.paddingLeft)-parseFloat(ds.paddingRight),ah=innerHeight-parseFloat(ds.paddingTop)-parseFloat(ds.paddingBottom);
- const r=L.ratio;W=Math.min(aw*.9,420,(ah-28)/r);const H=W*r;
- dev.style.width=W+'px';dev.style.height=H+'px';dev.style.setProperty('--W',W+'px');dev.style.setProperty('--radpx',L.rad*W+'px');
- const pad=W*.075,bez=$('#bezel');let sH;
- if(L.wheelStyle==='none'){sH=H-pad-W*.24;place($('#tbar'),pad*1.6,H-W*.2,W-pad*3.2,W*.13)}
+ const fit=cfg.p.fit||'fill',sa=getComputedStyle($('#sa')),it=parseFloat(sa.paddingTop)||0,ib=parseFloat(sa.paddingBottom)||0;
+ document.body.dataset.fit=fit;
+ const r=L.ratio;let H;
+ if(fit==='edge'){W=innerWidth;H=innerHeight}
+ else if(fit==='fill'){W=aw-20;H=ah-20}
+ else{W=Math.min(aw*.9,420,(ah-28)/r);H=W*r}
+ dev.style.width=W+'px';dev.style.height=H+'px';dev.style.setProperty('--W',W+'px');dev.style.setProperty('--radpx',(fit==='edge'?0:L.rad*Math.min(W,420))+'px');
+ const pad=Math.min(W*.075,34),bez=$('#bezel');let sH;
+ const top=fit==='edge'?it+pad*.6:pad,bot=fit==='edge'?ib:0,usable=H-top-bot;
+ if(L.wheelStyle==='none'){const tb=Math.min(W*.13,64);sH=usable-tb-pad*1.6;place($('#tbar'),pad*1.6,top+sH+pad*.5,W-pad*3.2,tb)}
  else{
-  sH=H*L.sh;const top0=pad+sH,rem=H-top0;let D=W*L.wd,cy=top0+rem/2;
+  sH=usable*L.sh;const top0=top+sH,rem=H-bot-top0;let D=Math.min(W*L.wd,400),cy=top0+rem/2;
   if(L.wheelStyle==='buttons'){const bh=W*.12,gap=rem*.07;place($('#btnrow'),pad*1.5,top0+gap,W-pad*3,bh);const rest=rem-bh-gap;D=Math.min(D,rest*.86);cy=top0+gap+bh+rest/2}
   else D=Math.min(D,rem*.86);
   place($('#wheel'),(W-D)/2,cy-D/2,D,D);
  }
- place(bez,pad,pad,W-2*pad,sH);const bz=W*.016;bez.style.padding=bz+'px';
- const inner=sH-2*bz;rowsN=Math.round(L.rows);const barH=inner/(rowsN+1)*.92,rowH=(inner-barH)/rowsN;
+ place(bez,pad,top,W-2*pad,sH);const bz=Math.min(W*.016,7);bez.style.padding=bz+'px';
+ const inner=sH-2*bz;rowsN=Math.max(Math.round(L.rows),fit==='classic'?0:Math.round(inner/(W*.088))-1);const barH=inner/(rowsN+1)*.92,rowH=(inner-barH)/rowsN;
  screenEl.style.setProperty('--barH',barH+'px');screenEl.style.setProperty('--rowH',rowH+'px');
  screenEl.style.setProperty('--fs',rowH*.6*L.fs*(FONTS[L.font]||FONTS.grotesk).k+'px');
 }
@@ -340,6 +352,7 @@ const settings=()=>({title:'Settings',build:()=>[
  {l:'Clicker',r:setLabel(0,cfg.p.clicker),act:()=>{cfg.p.clicker=!cfg.p.clicker;save()}},
  {l:'Backlight',r:cfg.p.backlight?cfg.p.backlight+' sec':'Always',act:()=>{const o=[0,5,10,30];cfg.p.backlight=o[(o.indexOf(+cfg.p.backlight)+1)%4];save();wake()}},
  {l:'Font',go:()=>({title:'Font',build:()=>Object.entries(FONTS).map(([k,f])=>({l:f.n,r:L.font===k?'✓':'',act:()=>{cfg.ov.font=k;save();apply()}}))})},
+ {l:'Size',r:(FITS.find(f=>f[0]===cfg.p.fit)||FITS[0])[1],act:()=>{const i=FITS.findIndex(f=>f[0]===cfg.p.fit);cfg.p.fit=FITS[(i+1)%3][0];save();apply()}},
  {l:'Screen',r:L.mode==='color'?'Color':'LCD',act:()=>{cfg.ov.mode=L.mode==='color'?'mono':'color';save();apply()}},
  {l:'Customize everything',act:()=>openSheet()},
  {l:'About',go:()=>({type:'text',title:'About',html:'<p>Wheelhouse plays music files saved on this phone and free internet radio.</p><p>Spin the wheel to scroll. Center selects, MENU goes back.</p><p>On Now Playing, spin for volume and press center to scrub.</p>'})},
@@ -464,6 +477,7 @@ function buildSheet(){
   ${rng('clickVol','Click volume',0,1,.05,'p',pct)}
   ${rng('sens','Wheel spin per step',6,30,1,'p',deg)}
   ${sel('backlight','Backlight timer',[[0,'Always on'],[5,'5 seconds'],[10,'10 seconds'],[30,'30 seconds']],'p')}
+  ${sel('fit','Player size',FITS,'p')}
   ${sel('status','Title bar shows',[['title','Menu title'],['clock','Clock']],'p')}
   ${sel('repeat','Repeat',[['Off','Off'],['One','One'],['All','All']],'p')}
  </div>${tg('clicker','Clicker sound','p')}${tg('haptics','Vibrate on scroll (Android)','p')}${tg('shuffle','Shuffle songs','p')}</section>

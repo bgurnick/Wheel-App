@@ -318,7 +318,7 @@ function playpause(){if(!cur)return;if(au.paused)au.play().catch(()=>{});else au
 function next(){if(!cur)return;if(qi+1<Q.length)qi++;else if(cfg.p.repeat==='All'||cur.radio)qi=0;else{au.pause();au.currentTime=0;render();return}start(Q[qi])}
 function prev(){if(!cur)return;if(!cur.radio&&au.currentTime>3){au.currentTime=0;return}qi=qi>0?qi-1:(cur.radio?Q.length-1:0);start(Q[qi])}
 au.addEventListener('ended',()=>{if(cfg.p.repeat==='One'){au.currentTime=0;au.play()}else next()});
-au.addEventListener('error',()=>{if(!cur)return;toast(cur.radio?'This stream is blocked here. Radio needs the standalone copy (Customize, About).':'This file type will not play here.',4500)});
+au.addEventListener('error',()=>{if(!cur)return;toast(cur.radio?"Can't reach this station right now. Try another one.":'This file type will not play here.',4500)});
 ['play','pause'].forEach(e=>au.addEventListener(e,()=>{renderBar();if(top().type==='now')updNp()}));
 function media(){if(!('mediaSession' in navigator)||!cur)return;try{navigator.mediaSession.metadata=new MediaMetadata({title:cur.title,artist:cur.artist,album:cur.album,artwork:cur.art?[{src:artUrl(cur)}]:[]});
  navigator.mediaSession.setActionHandler('play',()=>au.play());navigator.mediaSession.setActionHandler('pause',()=>au.pause());navigator.mediaSession.setActionHandler('nexttrack',next);navigator.mediaSession.setActionHandler('previoustrack',prev)}catch(e){}}
